@@ -1,1 +1,104 @@
+// ============================================================================
+// Project:      Pedestrian-Requested Traffic Light Controller
+// Environment:  Siemens TIA Portal V15 — SIMATIC S7-1200 (FBD / KOP origins)
+// Ported To:    IEC 61131-3 SCL (1:1 network transcription)
+//
+// Transparency Note:
+//   Reconstructed directly from original Siemens TIA Portal V15 FBD project
+//   screenshots (PLC Tag Table and Networks 1-11). Because TIA Portal V15 is
+//   not installed on the publishing machine, this .scl text source was not
+//   recompiled directly inside TIA Portal.
+//
+// ----------------------------------------------------------------------------
+// PLC TAG TABLE
+// ----------------------------------------------------------------------------
+//   Tag Name                        | Type | Addr  | Description (orig. IT)
+//   --------------------------------+------+-------+--------------------------
+//   SB1                             | Bool | %I0.0 | CHIAMATA PEDONI 1
+//   SB2                             | Bool | %I0.1 | CHIAMATA PEDONI 2
+//   HL4                             | Bool | %Q0.0 | ROSSO PEDONI
+//   HL5                             | Bool | %Q0.1 | VERDE PEDONI
+//   HL1                             | Bool | %Q0.2 | ROSSO AUTO
+//   HL2                             | Bool | %Q0.3 | GIALLO AUTO
+//   HL3                             | Bool | %Q0.4 | VERDE AUTO
+//   Memoria richiesta verde pedoni  | Bool | %M0.0 | Pedestrian request latch
+//
+// ----------------------------------------------------------------------------
+// IEC TIMER INSTANCE DATA BLOCKS (TON)
+// ----------------------------------------------------------------------------
+//   Instance DB | Symbolic Name         | Preset (PT) | Role
+//   ------------+-----------------------+-------------+-----------------------
+//   %DB1        | "FASE GIALLO"         | T#3S        | Vehicle yellow (3.0 s)
+//   %DB2        | "FASE VERDE PEDONI"   | T#1S        | Pedestrian green (1.0 s)
+//   %DB3        | "RITARDO FASE GIALLA" | T#1S_600MS  | Red+Yellow delay (1.6 s)
+//   %DB4        | "FASE ROSSO-GIALLO"   | T#300MS     | End-of-cycle hold (0.3 s)
+//   %DB5        | "RICHIESTA PEDONI"    | T#100MS     | Min green lockout (0.1 s)
+//
+// ----------------------------------------------------------------------------
+// SCALED BENCH-TEST TIMING SUMMARY
+// ----------------------------------------------------------------------------
+//   Vehicle Yellow (HL2 + HL4):          3.0 s  (%DB1)
+//   Pedestrian Green (HL1 + HL5):        1.0 s  (%DB2)
+//   Vehicle Red+Yellow (HL1 + HL2 + HL4):1.9 s  (%DB3 1.6 s + %DB4 0.3 s)
+//   Total Active Crossing Cycle:         5.9 s
+//   Post-Cycle Vehicle Green Lockout:    0.1 s  (%DB5 before next request)
+// ============================================================================
 
+ORGANIZATION_BLOCK "Main"
+TITLE = "Pedestrian-Requested Traffic Light Controller (S7-1200)"
+VERSION : 0.1
+
+BEGIN
+    // ------------------------------------------------------------------------
+    // Network 1: Memoria richiesta verde pedoni (Request Latch)
+    // Eq: M0.0 = (((SB1 OR SB2) AND DB5.Q) OR M0.0) AND NOT DB4.Q
+    // ------------------------------------------------------------------------
+    "Memoria richiesta verde pedoni" :=
+        ((("SB1" OR "SB2") AND "RICHIESTA PEDONI".Q)
+         OR "Memoria richiesta verde pedoni")
+        AND NOT "FASE ROSSO-GIALLO".Q;
+
+    // ------------------------------------------------------------------------
+    // Network 2: VERDE AUTO (HL3 — Vehicle Green)
+    // Eq: HL3 = NOT M0.0
+    // ------------------------------------------------------------------------
+    "HL3" := NOT "Memoria richiesta verde pedoni";
+
+    // ------------------------------------------------------------------------
+    // Network 3: %DB1 "FASE GIALLO" (TON, T#3S)
+    // ------------------------------------------------------------------------
+    "FASE GIALLO".TON(
+        IN := "Memoria richiesta verde pedoni",
+        PT := T#3S
+    );
+
+    // ------------------------------------------------------------------------
+    // Network 4: GIALLO AUTO (HL2 — Vehicle Yellow / Red+Yellow phase)
+    // Note: References timer input bit "RITARDO FASE GIALLA".IN directly
+    //       so HL2 re-energizes during both %DB3 and %DB4 intervals.
+    // Eq: HL2 = (NOT DB1.Q OR DB3.IN) AND M0.0
+    // ------------------------------------------------------------------------
+    "HL2" := (NOT "FASE GIALLO".Q OR "RITARDO FASE GIALLA".IN)
+             AND "Memoria richiesta verde pedoni";
+
+    // ------------------------------------------------------------------------
+    // Network 5: ROSSO AUTO (HL1 — Vehicle Red)
+    // Eq: HL1 = M0.0 AND DB1.Q
+    // ------------------------------------------------------------------------
+    "HL1" := "Memoria richiesta verde pedoni" AND "FASE GIALLO".Q;
+
+    // ------------------------------------------------------------------------
+    // Network 6: %DB2 "FASE VERDE PEDONI" (TON, T#1S)
+    // ------------------------------------------------------------------------
+    "FASE VERDE PEDONI".TON(
+        IN := "HL1",
+        PT := T#1S
+    );
+
+    // ------------------------------------------------------------------------
+    // Network 7: VERDE PEDONI (HL5 — Pedestrian Green)
+    // Eq: HL5 = HL1 AND NOT DB2.Q
+    // ------------------------------------------------------------------------
+    "HL5" := "HL1" AND NOT "FASE VERDE PEDONI".Q;
+
+    //
