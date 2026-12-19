@@ -30,11 +30,11 @@ Technical High School Diploma in Mechatronics — *I.I.S. "G.B. Pentasuglia", Ma
 - **Control task:** Deterministic pedestrian crossing controller with pushbuttons (`SB1`, `SB2`), vehicle signals (`HL1`–`HL3`), pedestrian signals (`HL4`–`HL5`), and a self-holding request latch (`%M0.0`).
 - **Timing & interlocking:** 5 IEC `TON` instance data blocks (`%DB1`–`%DB5`) driving a 5.9 s scaled bench-test cycle (`3.0 s` vehicle yellow, `1.0 s` pedestrian green, `1.9 s` red+yellow transition) plus a `100 ms` minimum vehicle-green lockout timer.
 - **Cross-language representation:** Includes all 11 networks transcribed 1:1 into IEC 61131-3 `SCL`, complete with the PLC tag table, timer presets, and equivalent Boolean/LAD/FBD equations in the file header.
+- **Technical report (Italian, PDF):** [Read full report](./projects/01-pedestrian-traffic-light/docs/traffic_light_report_it.pdf) — original project documentation with design notes and verification diagrams.
 ### Project 02 — Highlights (`Moeller Legacy → S7-1200 SCL Port`)
 - **Control task:** Two-cylinder electro-pneumatic sequence (`A+ → A- → B+ → B-`) with 6 digital inputs (`SET`, `PM`, limit switches `AZERO`/`AUNO`/`BZERO`/`BUNO`), 3 internal step coils (`X`, `Y`, `Z`), and 4 solenoid outputs (`APIU`, `AMENO`, `BPIU`, `BMENO`).
 - **Multi-vendor & multi-language coverage:** Original logic captured in **IL**, **FBD**, and **LD** (plus guided and free-form `VAR` declarations) from a legacy Moeller environment, ported 1:1 to modern **SIMATIC S7-1200 SCL** with explicit I/O address translation (`%I0.0.0.0.x` → `%I0.x`).
 - **Engineering audit:** Documents a legacy duplicate-coil pattern on `Z` (Networks 0001/0007) and a 1-scan opposing-solenoid overlap on bistable valves, alongside a clean `CASE` state-machine refactoring concept.
-- **Technical report (Italian, PDF):** [Read full report](./projects/01-pedestrian-traffic-light/docs/traffic_light_report_it.pdf) — original project documentation with design notes and verification diagrams.
 - **Technical report (Italian, PDF):** [Read full report](./projects/02-pneumatic-sequence-moeller-to-scl/docs/pneumatic_sequence_report_it.pdf) — original project documentation including methodology and circuit diagrams.
 
 Original Moeller screenshots (`IL`, `FBD`, `LD`, variable tables) and companion FluidSIM circuits can be browsed in [`./projects/02-pneumatic-sequence-moeller-to-scl/media/`](./projects/02-pneumatic-sequence-moeller-to-scl/media/).
