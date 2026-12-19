@@ -1,0 +1,108 @@
+// ============================================================================
+// Project:      Two-Cylinder Electro-Pneumatic Sequence (A+ A- B+ B-)
+// Origin:       Legacy Moeller PLC Environment (IL / FBD / LD originals)
+// Target Port:  Siemens TIA Portal V15 — SIMATIC S7-1200 (SCL)
+// Simulation:   Companion pneumatic/electro-pneumatic circuit in FluidSIM
+//
+// Transparency Note:
+//   Equivalent IEC 61131-3 SCL port reconstructed 1:1 from original Moeller
+//   IL, FBD, and LD screenshots (Networks 0001-0008) and VAR declaration.
+//   Not recompiled directly inside TIA Portal V15.
+//
+// ----------------------------------------------------------------------------
+// I/O & MEMORY MAPPING (ORIGINAL MOELLER -> PORTED SIMATIC S7-1200)
+// ----------------------------------------------------------------------------
+//   Tag   | Type | Moeller Addr | S7-1200 Addr | Description
+//   ------+------+--------------+--------------+------------------------------
+//   SET   | Bool | %I0.0.0.0.0  | %I0.0        | Pushbutton 1 (Init / Standby)
+//   PM    | Bool | %I0.0.0.0.1  | %I0.1        | Pushbutton 2 (Cycle Start)
+//   BZERO | Bool | %I0.0.0.0.2  | %I0.2        | Limit switch: Cyl B retracted
+//   AUNO  | Bool | %I0.0.0.0.3  | %I0.3        | Limit switch: Cyl A extended
+//   AZERO | Bool | %I0.0.0.0.4  | %I0.4        | Limit switch: Cyl A retracted
+//   BUNO  | Bool | %I0.0.0.0.5  | %I0.5        | Limit switch: Cyl B extended
+//   X     | Bool | %M0.0.0.0.0  | %M0.0        | Step memory coil X (A+ phase)
+//   Y     | Bool | %M0.0.0.0.1  | %M0.1        | Step memory coil Y (A-/B+)
+//   Z     | Bool | %M0.0.0.0.2  | %M0.2        | Step memory coil Z (B-/Home)
+//   APIU  | Bool | %Q0.0.0.0.0  | %Q0.0        | Solenoid: Cylinder A extend
+//   AMENO | Bool | %Q0.0.0.0.1  | %Q0.1        | Solenoid: Cylinder A retract
+//   BPIU  | Bool | %Q0.0.0.0.2  | %Q0.2        | Solenoid: Cylinder B extend
+//   BMENO | Bool | %Q0.0.0.0.3  | %Q0.3        | Solenoid: Cylinder B retract
+//
+// ----------------------------------------------------------------------------
+// SEQUENCE OVERVIEW (3-GROUP RELAY/MEMORY ARCHITECTURE)
+// ----------------------------------------------------------------------------
+//   Init (SET)          -> Latches Z (%M0.2), retracts B (BMENO) to BZERO
+//   Start (PM & BZERO & Z) -> Latches X (%M0.0), executes A+ (APIU)
+//   AUNO & X            -> Latches Y (%M0.1), executes A- (AMENO)
+//   Y & AZERO           -> Executes B+ (BPIU)
+//   Y & BUNO            -> Latches Z (%M0.2), executes B- (BMENO) back to Home
+// ============================================================================
+
+ORGANIZATION_BLOCK "Main"
+TITLE = "Two-Cylinder Pneumatic Sequence (Legacy Moeller -> S7-1200 SCL)"
+VERSION : 0.1
+
+BEGIN
+    // ------------------------------------------------------------------------
+    // Network 0001: Step Z latch / initialization (duplicate coil — see Net 0007)
+    // Original IL: LD SET / OR ( Z / OR ( Y AND BUNO ) ) / ANDN X / ST Z
+    // ------------------------------------------------------------------------
+    "Z" := ("SET" OR "Z" OR ("Y" AND "BUNO")) AND NOT "X";
+
+    // ------------------------------------------------------------------------
+    // Network 0002: Step X latch (Group 1: A+ phase)
+    // Original IL: LD PM / AND BZERO / AND Z / OR X / ANDN Y / ST X
+    // ------------------------------------------------------------------------
+    "X" := (("PM" AND "BZERO" AND "Z") OR "X") AND NOT "Y";
+
+    // ------------------------------------------------------------------------
+    // Network 0003: Cylinder A extend solenoid (A+)
+    // Original IL: LD X / OR ( PM AND BZERO AND Z ) / ST APIU
+    // ------------------------------------------------------------------------
+    "APIU" := "X" OR ("PM" AND "BZERO" AND "Z");
+
+    // ------------------------------------------------------------------------
+    // Network 0004: Step Y latch (Group 2: A- then B+)
+    // Original IL: LD AUNO / AND X / OR Y / ANDN Z / ST Y
+    // ------------------------------------------------------------------------
+    "Y" := (("AUNO" AND "X") OR "Y") AND NOT "Z";
+
+    // ------------------------------------------------------------------------
+    // Network 0005: Cylinder A retract solenoid (A-)
+    // Original IL: LD Y / OR ( AUNO AND X ) / ST AMENO
+    // ------------------------------------------------------------------------
+    "AMENO" := "Y" OR ("AUNO" AND "X");
+
+    // ------------------------------------------------------------------------
+    // Network 0006: Cylinder B extend solenoid (B+, gated by AZERO)
+    // Original IL: LD Y / OR ( AUNO AND X ) / AND AZERO / ST BPIU
+    // ------------------------------------------------------------------------
+    "BPIU" := ("Y" OR ("AUNO" AND "X")) AND "AZERO";
+
+    // ------------------------------------------------------------------------
+    // Network 0007: Step Z latch (duplicate coil overwriting Network 0001)
+    // Original IL: LD Y / AND BUNO / OR Z / ANDN X / ST Z
+    // Note: Keeps Z latched after Net 0001 sets it on SET, because of "OR Z".
+    //       Preserved 1:1 from legacy code; in production, merge into Net 0001.
+    // ------------------------------------------------------------------------
+    "Z" := (("Y" AND "BUNO") OR "Z") AND NOT "X";
+
+    // ------------------------------------------------------------------------
+    // Network 0008: Cylinder B retract solenoid (B-)
+    // Original IL: LD Z / OR ( Y AND BUNO ) / ST BMENO
+    // ------------------------------------------------------------------------
+    "BMENO" := "Z" OR ("Y" AND "BUNO");
+
+END_ORGANIZATION_BLOCK
+
+// ----------------------------------------------------------------------------
+// REFACTORING NOTE (Modern S7-1200 SCL Best Practice — non-destructive):
+//   In a production rebuild, replacing X/Y/Z latches with an explicit CASE
+//   state machine eliminates both the duplicate coil on Z and the 1-scan
+//   opposing-solenoid overlap on bistable valves (APIU/AMENO, BPIU/BMENO):
+//     State 0 (Idle/Home): BMENO := TRUE; IF PM AND BZERO THEN State := 10; END_IF;
+//     State 10 (A+):       APIU  := TRUE; IF AUNO THEN State := 20; END_IF;
+//     State 20 (A-):       AMENO := TRUE; IF AZERO THEN State := 30; END_IF;
+//     State 30 (B+):       BPIU  := TRUE; IF BUNO THEN State := 40; END_IF;
+//     State 40 (B-):       BMENO := TRUE; IF BZERO THEN State := 0; END_IF;
+// ----------------------------------------------------------------------------
