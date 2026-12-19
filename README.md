@@ -34,6 +34,8 @@ Technical High School Diploma in Mechatronics — *I.I.S. "G.B. Pentasuglia", Ma
 - **Control task:** Two-cylinder electro-pneumatic sequence (`A+ → A- → B+ → B-`) with 6 digital inputs (`SET`, `PM`, limit switches `AZERO`/`AUNO`/`BZERO`/`BUNO`), 3 internal step coils (`X`, `Y`, `Z`), and 4 solenoid outputs (`APIU`, `AMENO`, `BPIU`, `BMENO`).
 - **Multi-vendor & multi-language coverage:** Original logic captured in **IL**, **FBD**, and **LD** (plus guided and free-form `VAR` declarations) from a legacy Moeller environment, ported 1:1 to modern **SIMATIC S7-1200 SCL** with explicit I/O address translation (`%I0.0.0.0.x` → `%I0.x`).
 - **Engineering audit:** Documents a legacy duplicate-coil pattern on `Z` (Networks 0001/0007) and a 1-scan opposing-solenoid overlap on bistable valves, alongside a clean `CASE` state-machine refactoring concept.
+- **Technical report (Italian, PDF):** [Read full report](./projects/01-pedestrian-traffic-light/docs/traffic_light_report_it.pdf) — original project documentation with design notes and verification diagrams.
+- **Technical report (Italian, PDF):** [Read full report](./projects/02-pneumatic-sequence-moeller-to-scl/docs/pneumatic_sequence_report_it.pdf) — original project documentation including methodology and circuit diagrams.
 
 Original Moeller screenshots (`IL`, `FBD`, `LD`, variable tables) and companion FluidSIM circuits can be browsed in [`./projects/02-pneumatic-sequence-moeller-to-scl/media/`](./projects/02-pneumatic-sequence-moeller-to-scl/media/).
 
@@ -57,10 +59,14 @@ siemens-plc-automation-projects/
 ├── README.md
 └── projects/
     ├── 01-pedestrian-traffic-light/
+    │   ├── docs/
+    │   │   └── traffic_light_report_it.pdf
     │   ├── media/
     │   └── src/
     │       └── traffic_light_s7_1200.scl
     └── 02-pneumatic-sequence-moeller-to-scl/
+        ├── docs/
+        │   └── pneumatic_sequence_report_it.pdf
         ├── media/                          # Original Moeller (IL/FBD/LD/VAR) + FluidSIM screenshots
         └── src/
             └── pneumatic_sequence_s7_1200.scl
